@@ -7,6 +7,10 @@
   "permissions": {
     "defaultMode": "auto"
   },
+  "statusLine": {
+    "type": "command",
+    "command": "~/.claude/statusline.sh"
+  },
   "enabledPlugins": {
     "frontend-design@claude-plugins-official": true,
     "playwright@claude-plugins-official": true,
@@ -20,10 +24,6 @@
       }
     }
   },
-  "statusLine": {
-    "type": "command",
-    "command": "~/.claude/statusline.sh"
-  },
   "outputStyle": "Concise",
   "effortLevel": "xhigh",
   "advisorModel": "fable",
@@ -32,6 +32,5 @@
   "editorMode": "normal",
   "switchModelsOnFlag": false,
   "remoteControlAtStartup": true,
-  "agentPushNotifEnabled": true,
-  "model": "claude-opus-4-8"
+  "agentPushNotifEnabled": true
 }
