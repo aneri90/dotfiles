@@ -32,14 +32,21 @@ The issue text is a claim, not a fact. For every candidate:
 - Grep `origin/main` (or `origin/test` for `-iac`/`-deploy` repos) for the code the issue cites.
 - Check timing gates written in the issue, e.g. "after the next prod release". Check them
   against the running version, not the chart or the pipeline.
+- Stale check, from the same reads plus memory and the parent epic (fetch each epic once):
+  is the cited code still there in that shape? Did a later decision supersede the issue
+  (epic note, sibling issue, merged MR, AGENTS.md, memory)? Is the target component retired,
+  frozen or without consumers? Cite the evidence and its date against the issue's date.
 
-Classify each one: **DO NOW**, **ALREADY DONE** (propose closing it), **BLOCKED/TIMING**,
-**SOMEONE ELSE'S** (in progress by another author), **NEEDS A DECISION**.
+Classify each one: **DO NOW**, **ALREADY DONE** (propose closing it), **STALE** (superseded
+or no longer relevant; propose closing, with evidence), **RE-SCOPE** (the need is real, the
+asked solution is wrong or oversized), **BLOCKED/TIMING**, **SOMEONE ELSE'S** (in progress by
+another author), **NEEDS A DECISION**.
 
 ## 3. Shortlist
 
 Pick up to N **DO NOW** issues. Prefer bugs with production impact, then due dates, then the
 user's own. For each issue that would rank high but is excluded, write one line on why.
+List every STALE and RE-SCOPE issue in one line each, for the checkpoint.
 
 ## 4. Independent review (Fable)
 
@@ -48,6 +55,10 @@ contains the issue text (or the `glab` command that fetches it), repo paths and 
 pointers. **Do not include your conclusion**: the review is only useful unanchored. Ask for:
 
 - whether the issue is still valid on main, with evidence
+- whether it still fits how the overall flow is designed today and where it is heading
+  (point Fable at AGENTS.md, the portal doc and the epic, don't paste them): is the use case
+  recurring or niche, is the solution proportionate, would a smaller change, a doc or
+  "won't do" serve better
 - the root cause, checked rather than restated
 - the options and a recommendation
 - the files and tests to change
@@ -60,7 +71,9 @@ These apply to the review and to the plan. A plan that ignores them is not ready
 
 - **Simplify before adding.** Can existing code be simplified or removed so the problem goes
   away? Prefer the smaller diff and fewer moving parts. A proposal that adds a layer must say
-  why simplifying the existing code does not work.
+  why simplifying the existing code does not work. Keep it proportionate to the flow: a
+  feature for a niche case, or a mechanism heavier than the problem, is a reason to re-scope
+  or decline, not to build.
 - **Standards and protocols: docs over custom code.** When the issue touches a standard
   (OAuth/OIDC and RFCs, A2A/MCP, HTTP semantics, SSE, the Redis protocol…), read the spec or
   the official guideline first. Follow the documented mechanism rather than a custom one, and
@@ -78,9 +91,10 @@ For each shortlisted issue:
 - a 2-3 line TLDR
 - the Fable suggestion, flagging where Fable disagrees with the issue or with you
 - which solution principle applies, or "none"
+- the stale verdict in one line: relevant, stale or re-scope, with the evidence
 
 Then ask one `AskUserQuestion` (multiSelect) to choose the issues, plus any design choice
-Fable left open. If Fable and your own evidence disagree, say so rather than picking one
+Fable left open. Offer "close as stale" or "re-scope" for the flagged issues. If Fable and your own evidence disagree, say so rather than picking one
 silently. Write the plan file and call ExitPlanMode.
 
 ## 6. Implement up to green MRs
@@ -110,6 +124,8 @@ Per repo:
 - Show a table: issue -> MR -> CI state -> what is left (merge, release, TEST, PROD, ops
   steps, decisions).
 - Post a short status note on each issue (Italian), with open checkboxes for what remains.
+  For issues the user agreed are stale, post the closing note with the evidence and close
+  them; for re-scoped ones, rewrite the description with the smaller shape.
 - **Stop here.** Merging, releases, TEST/PROD rollout, throwaway keys or probes, and any write
   to a shared environment need an explicit go-ahead. When given, follow the global rules:
   `glflow mr-merge`, `wait-tag`, `wait-image`, the manual `helm-install` on `main`, and verify
