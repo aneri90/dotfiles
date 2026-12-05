@@ -1,7 +1,19 @@
 # enable theprimeagen's tmux sessionizer keybinding
 # bindkey -s ^t "tmux-sessionizer\n"
-# my custom code navigator keybinding
-bindkey -s ^f "cd \"\$(code-navigator)\"\n"
+# Ctrl+F: pick a repo with code-navigator and cd into it. A widget rather than `bindkey -s`, so
+# the cd doesn't land in the history; the precmd hooks rerun so starship and direnv see the new dir.
+_code_navigator_widget() {
+  local dir
+  dir=$(code-navigator --strict </dev/tty)
+  if [[ -n $dir ]]; then
+    cd -- "$dir"
+    local hook
+    for hook in $precmd_functions; do "$hook"; done
+  fi
+  zle reset-prompt
+}
+zle -N _code_navigator_widget
+bindkey '^f' _code_navigator_widget
 
 # Force a SINGLE serial gitlab.com OAuth refresh before the parallel jobs below, so they
 # reuse the cached token instead of each invoking `glab auth git-credential` at once and
@@ -65,12 +77,27 @@ _gpull_default_branch() {
   print -r -- "${def#origin/}"
 }
 
-# Fast-forward-pull every Git repo at or under a directory, in parallel. With no argument the
-# root defaults to $HOME/gitlab-src (override with $GPULL_ROOT); pass a path to scan elsewhere
-# (`gpull .` for the old current-directory behavior). Treats each repo as a leaf (won't descend
-# into a repo's working tree), so heavy dirs like node_modules/target are never walked.
+# Fast-forward-pull every Git repo at or under a directory, in parallel. With no argument it
+# pulls both clone roots of code-navigator, ~/gitlab-src then ~/github-src (override with
+# $GPULL_ROOT); pass a path to scan elsewhere (`gpull .` for the old current-directory behavior).
+# Treats each repo as a leaf (won't descend into a repo's working tree), so heavy dirs like
+# node_modules/target are never walked.
 # Concurrency via $GPULL_JOBS (default 8; set 1 for serial).
 gpull() {
+  if (( $# )) || [[ -n $GPULL_ROOT ]]; then
+    _gpull_root "$@"; return
+  fi
+  local root
+  local -i rc=0
+  for root in $HOME/gitlab-src $HOME/github-src; do
+    [[ -d $root ]] || continue
+    _gpull_root "$root" || rc=$?
+    (( rc == 130 )) && return 130   # Ctrl+C stops every root, not just the current one
+  done
+  return rc
+}
+
+_gpull_root() {
   emulate -L zsh
   unsetopt monitor notify   # quiet the "[N] pid" / "[N] done" job-control noise from the & jobs
   local root=${1:-${GPULL_ROOT:-$HOME/gitlab-src}}; root=${root%/}

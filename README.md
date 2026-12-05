@@ -61,8 +61,8 @@ then every GitLab and GitHub project you can access that is not cloned yet (☁)
 
 | Remote | Cloned to |
 |---|---|
-| gitlab.com/`<group>/…/<project>` | `~/gitlab-src/<group>/…/<project>` (what `gpull`/`gclean` scan) |
-| github.com/`<owner>/<repo>` | `~/github-src/<owner>/<repo>` |
+| gitlab.com/`<group>/…/<project>` | `~/gitlab-src/<group>/…/<project>` (what `gpull` and `gclean` scan) |
+| github.com/`<owner>/<repo>` | `~/github-src/<owner>/<repo>` (what `gpull` also scans) |
 
 GitLab is scoped to your groups: the first two path levels of the repos you have cloned
 (e.g. `maggiolispa/ricerca-sviluppo`, `maggiolispa/devops`). `ctrl-a` toggles to every

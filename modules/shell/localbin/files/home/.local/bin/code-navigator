@@ -27,7 +27,7 @@ from typing import Dict, Iterator, List, Optional, Tuple
 
 HOME = Path.home()
 CLONE_ROOTS = {"gitlab.com": HOME / "gitlab-src", "github.com": HOME / "github-src"}
-# Older personal and third-party clones live in ~/dev; they are searched but nothing is cloned there.
+# Ad-hoc clones in ~/dev are searched too, but nothing is cloned there.
 LOCAL_ROOTS = [*CLONE_ROOTS.values(), HOME / "dev"]
 # By default a host lists only the groups (first N path segments) you already have clones in;
 # ctrl-a shows everything. GitHub is small enough to always list whole.
