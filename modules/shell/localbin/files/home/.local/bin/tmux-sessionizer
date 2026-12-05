@@ -1,38 +1,33 @@
 #!/usr/bin/env bash
-
-select-project() {
-    find ~/dev ~/gitlab-src/maggiolispa/ricerca-sviluppo ~/gitlab-src/maggiolispa/devops ~/gitlab-src/maggiolispa-public -mindepth 2 -maxdepth 5 -iname '.git' -type d |
-        sed -e 's/\/.git$//' |
-        fzf
-}
+# Open a repo in its own tmux session; the repo comes from code-navigator (local or cloned on pick).
 
 if [[ $# -eq 1 ]]; then
     selected=$1
 else
-    selected=$(select-project)
+    selected=$(code-navigator --strict)
+    case $? in
+        0) ;;
+        2)  # runs in a `tmux neww` window that closes on exit: keep the clone error readable
+            read -rsn1 -p "Press any key to close…"
+            exit 1 ;;
+        *) exit 0 ;;
+    esac
 fi
 
-if [[ -z $selected ]]; then
-    exit 0
-fi
+[[ -z $selected ]] && exit 0
 
 selected_name=$(basename "$selected" | tr . _)
-tmux_running=$(pgrep tmux)
 
-if [ ! $tmux_running ]; then
-    tmux new-session -s $selected_name -c $selected
-    return 0
+if ! pgrep -x tmux >/dev/null; then
+    exec tmux new-session -s "$selected_name" -c "$selected"
 fi
 
-# If there is at least a tmux server running
-# And if you're not inside tmux, then either attach to the session or create it:
-if [ -z "$TMUX" ]; then
-    tmux new-session -A -s $selected_name -c $selected
-    return 0
+# A server is running: outside tmux attach to (or create) the session, inside switch to it.
+if [[ -z $TMUX ]]; then
+    exec tmux new-session -A -s "$selected_name" -c "$selected"
 fi
 
-if ! tmux has-session -t $selected_name 2>/dev/null; then
-    tmux new-session -ds $selected_name -c $selected
+if ! tmux has-session -t="$selected_name" 2>/dev/null; then
+    tmux new-session -ds "$selected_name" -c "$selected"
 fi
-
-tmux switch-client -t $selected_name
+tmux switch-client -t "$selected_name"

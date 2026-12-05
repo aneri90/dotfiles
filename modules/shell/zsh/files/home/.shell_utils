@@ -1,7 +1,7 @@
 # enable theprimeagen's tmux sessionizer keybinding
 # bindkey -s ^t "tmux-sessionizer\n"
 # my custom code navigator keybinding
-bindkey -s ^f "cd \$(code-navigator)\n"
+bindkey -s ^f "cd \"\$(code-navigator)\"\n"
 
 # Force a SINGLE serial gitlab.com OAuth refresh before the parallel jobs below, so they
 # reuse the cached token instead of each invoking `glab auth git-credential` at once and

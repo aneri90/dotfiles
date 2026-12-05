@@ -53,6 +53,21 @@ domus why <file|package>  # which module owns it
 Files are real copies, not symlinks: an edit in `~` reaches the repo only after
 `domus fetch`. Editing the repo copy and running `domus apply` works too.
 
+## Repos: Ctrl+F / tmux prefix+f
+
+`code-navigator` fuzzy-finds repos: local checkouts first (the ones you open most on top),
+then every GitLab and GitHub project you can access that is not cloned yet (☁). Enter on a
+☁ entry clones it and drops you in it.
+
+| Remote | Cloned to |
+|---|---|
+| gitlab.com/`<group>/…/<project>` | `~/gitlab-src/<group>/…/<project>` (what `gpull`/`gclean` scan) |
+| github.com/`<owner>/<repo>` | `~/github-src/<owner>/<repo>` |
+
+Repos in `~/dev` and straight under `~` (like this one) are found too, and their remotes
+are not offered again. The project list is cached in `~/.cache/code-navigator/` and
+refreshed in the background once a day; `ctrl-r` in the picker refreshes it now (~15 s).
+
 ## Adding a config
 
 ```toml
@@ -75,5 +90,5 @@ Then `domus fetch ~/.config/alacritty` copies the live files into the module.
 ## Tests
 
 ```sh
-uvx pytest -q .tests/glflow
+uvx pytest -q .tests
 ```

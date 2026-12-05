@@ -1,9 +1,10 @@
 description = "Personal scripts in ~/.local/bin"
 
 [packages]
-# tmux-sessionizer: fzf + tmux; glflow: glab + python3 (macOS has python3 from the Command Line Tools)
-pacman = ["fzf", "tmux", "glab", "python"]
-brew = ["fzf", "tmux", "glab"]
+# code-navigator: fzf + git, glab/gh to list and clone GitLab/GitHub projects; tmux-sessionizer: tmux;
+# glflow: glab. Both python scripts use the python3 the Mac's Command Line Tools ship.
+pacman = ["fzf", "git", "glab", "github-cli", "tmux", "python"]
+brew = ["fzf", "git", "glab", "gh", "tmux"]
 
 [files]
 # Per file: ~/.local/bin also holds installed tools (domus, keyring, azcopy)

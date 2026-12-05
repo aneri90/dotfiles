@@ -1,22 +1,307 @@
-#!/usr/bin/env bash
+#!/usr/bin/env python3
+"""Fuzzy-pick a repo: local checkouts first, then GitLab/GitHub projects not cloned yet.
 
-select-project() {
-  find ~/dev ~/gitlab-src/maggiolispa -mindepth 1 -maxdepth 8 \
-    -type d \( -name '.cache' -o -name 'node_modules' -o -name '.local' -o -name '.npm' -o -name '.cargo' -o -name '.rustup' -o -name '.nvm' -o -name 'go' -o -name '.wine' -o -name 'snap' \) -prune -o \
-    -type d -name '.git' -print |
-    sed -e 's/\/.git$//' |
-    fzf
-}
+    cd "$(code-navigator)"        # the zsh Ctrl+F binding; prints $PWD on cancel
+    code-navigator --strict       # prints nothing and exits 1 on cancel (tmux-sessionizer)
+    code-navigator --refresh      # rebuild the remote project cache now
 
-if [[ $# -eq 1 ]]; then
-  selected=$1
-else
-  selected=$(select-project)
-fi
+Picking a ☁ entry clones it to ~/gitlab-src/<path> or ~/github-src/<owner>/<repo>, the same
+layout gpull and gclean expect. Repos opened often and recently are listed first.
 
-if [[ -z $selected ]]; then
-  echo "$(pwd)"
-  exit 0
-fi
+stdout carries exactly one path (callers `cd` into it); everything else goes to stderr.
+Exit codes: 0 picked, 1 cancelled (--strict only), 2 clone failed.
+"""
+from __future__ import annotations
 
-echo "$selected"
+import fcntl
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Dict, Iterator, List, Optional, Tuple
+
+HOME = Path.home()
+CLONE_ROOTS = {"gitlab.com": HOME / "gitlab-src", "github.com": HOME / "github-src"}
+# Older personal and third-party clones live in ~/dev; they are searched but nothing is cloned there.
+LOCAL_ROOTS = [*CLONE_ROOTS.values(), HOME / "dev"]
+PRUNE = {"node_modules", ".venv", "venv", ".cache", "target", "dist", "build", ".terraform"}
+MAX_DEPTH = 8
+
+CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "code-navigator"
+STATE_DIR = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local" / "state") / "code-navigator"
+HISTORY = STATE_DIR / "history.tsv"
+CACHE_TTL = 24 * 3600
+# A failing refresh (expired token, offline) would otherwise respawn on every Ctrl+F.
+RETRY_AFTER = 3600
+HALF_LIFE_DAYS = 14
+HISTORY_KEEP = 1000
+
+GLAB = os.environ.get("CODE_NAVIGATOR_GLAB", "glab")
+GH = os.environ.get("CODE_NAVIGATOR_GH", "gh")
+FZF = os.environ.get("CODE_NAVIGATOR_FZF", "fzf")
+GITLAB_PROJECTS = "projects?membership=true&archived=false&simple=true&per_page=100"
+GITHUB_REPOS = "user/repos?per_page=100&affiliation=owner,collaborator,organization_member"
+
+
+def log(msg: str) -> None:
+    print(msg, file=sys.stderr)
+
+
+def normalize_remote(url: str) -> Optional[str]:
+    """`https://user@GitLab.com/g/p.git`, `git@gitlab.com:g/p` -> `gitlab.com/g/p` (lowercase)."""
+    url = url.strip()
+    if "://" in url:
+        url = url.split("://", 1)[1]
+        url = url.split("@", 1)[-1]
+    elif "@" in url and ":" in url:
+        user_host, path = url.split(":", 1)
+        url = user_host.split("@", 1)[-1] + "/" + path
+    else:
+        return None
+    url = url.rstrip("/")
+    if url.endswith(".git"):
+        url = url[:-4]
+    return url.lower()
+
+
+def origin_of(repo: Path) -> Optional[str]:
+    config = repo / ".git" / "config"
+    if not config.is_file():  # worktrees and submodules: a .git file, no remote of their own
+        return None
+    in_origin = False
+    for line in config.read_text(errors="replace").splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            in_origin = line.replace(" ", "") == '[remote"origin"]'
+        elif in_origin and line.startswith("url"):
+            return normalize_remote(line.split("=", 1)[1])
+    return None
+
+
+def local_repos() -> Iterator[Path]:
+    # Repos straight under ~ (e.g. ~/dotfiles); ~ itself is too big to walk.
+    for child in sorted(HOME.iterdir()):
+        if child.is_dir() and not child.name.startswith(".") and (child / ".git").exists():
+            yield child
+    for root in LOCAL_ROOTS:
+        if not root.is_dir():
+            continue
+        base = len(root.parts)
+        for dirpath, dirnames, filenames in os.walk(root):
+            if ".git" in dirnames or ".git" in filenames:
+                dirnames[:] = []
+                yield Path(dirpath)
+                continue
+            if len(Path(dirpath).parts) - base >= MAX_DEPTH:
+                dirnames[:] = []
+                continue
+            # Hidden dirs also hide in-flight clones (.name.cloning-*).
+            dirnames[:] = [d for d in dirnames if d not in PRUNE and not d.startswith(".")]
+
+
+def run(cmd: List[str]) -> str:
+    return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+
+
+def fetch_gitlab() -> List[str]:
+    # One serial call first: it refreshes an expired OAuth token before the parallel calls race to.
+    raw = run([GLAB, "api", "--include", GITLAB_PROJECTS + "&page=1"])
+    head, _, body = raw.replace("\r\n", "\n").partition("\n\n")
+    pages = 1
+    for line in head.splitlines():
+        name, _, value = line.partition(":")
+        if name.strip().lower() == "x-total-pages" and value.strip().isdigit():
+            pages = int(value)
+    bodies = [body]
+    if pages > 1:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            bodies += pool.map(lambda p: run([GLAB, "api", f"{GITLAB_PROJECTS}&page={p}"]), range(2, pages + 1))
+    return [p["path_with_namespace"] for b in bodies for p in json.loads(b)]
+
+
+def fetch_github() -> List[str]:
+    out = run([GH, "api", "--paginate", GITHUB_REPOS, "--jq", ".[].full_name"])
+    return [line for line in out.splitlines() if line]
+
+
+FETCHERS = {"gitlab.com": (GLAB, fetch_gitlab), "github.com": (GH, fetch_github)}
+
+
+def cache_file(host: str) -> Path:
+    return CACHE_DIR / f"{host}.txt"
+
+
+def attempt_file(host: str) -> Path:
+    return CACHE_DIR / f".{host}.attempt"
+
+
+def available_hosts() -> List[str]:
+    return [h for h, (tool, _) in FETCHERS.items() if shutil.which(tool)]
+
+
+def is_stale(host: str) -> bool:
+    now = time.time()
+    attempt = attempt_file(host)
+    if attempt.exists() and now - attempt.stat().st_mtime < RETRY_AFTER:
+        return False
+    cache = cache_file(host)
+    return not cache.exists() or now - cache.stat().st_mtime > CACHE_TTL
+
+
+def refresh(hosts: List[str]) -> bool:
+    """Rebuild the caches of `hosts`. A failed fetch keeps the previous cache. False if busy."""
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    with open(CACHE_DIR / ".lock", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        for host in hosts:
+            attempt_file(host).touch()
+            try:
+                projects = FETCHERS[host][1]()
+            except (subprocess.CalledProcessError, OSError, ValueError, KeyError, TypeError) as err:
+                log(f"code-navigator: {host} refresh failed, keeping the old list ({err})")
+                continue
+            tmp = cache_file(host).with_suffix(".tmp")
+            tmp.write_text("".join(p + "\n" for p in sorted(set(projects), key=str.lower)))
+            tmp.replace(cache_file(host))
+    return True
+
+
+def refresh_in_background(hosts: List[str]) -> None:
+    # Detached, with no inherited pipe: `cd "$(code-navigator)"` must not wait for it.
+    subprocess.Popen(
+        [sys.executable, os.path.abspath(__file__), "--refresh", *hosts],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True, close_fds=True,
+    )
+
+
+def frecency() -> Dict[str, float]:
+    scores: Dict[str, float] = {}
+    if not HISTORY.exists():
+        return scores
+    now = time.time()
+    for line in HISTORY.read_text(errors="replace").splitlines():
+        stamp, _, path = line.partition("\t")
+        try:
+            age_days = max(0.0, now - float(stamp)) / 86400  # clamp: a clock jump must not overflow
+        except ValueError:
+            continue
+        scores[path] = scores.get(path, 0.0) + 0.5 ** (age_days / HALF_LIFE_DAYS)
+    return scores
+
+
+def remember(path: Path) -> None:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    lines = HISTORY.read_text().splitlines() if HISTORY.exists() else []
+    lines.append(f"{int(time.time())}\t{path}")
+    tmp = HISTORY.with_suffix(".tmp")
+    tmp.write_text("".join(line + "\n" for line in lines[-HISTORY_KEEP:]))
+    tmp.replace(HISTORY)
+
+
+def display(path: Path) -> str:
+    try:
+        return "~/" + str(path.relative_to(HOME))
+    except ValueError:
+        return str(path)
+
+
+Candidate = Tuple[str, str, str, str]  # kind, remote ("host/path" or ""), target dir, display
+
+
+def candidates() -> List[Candidate]:
+    scores = frecency()
+    local: List[Tuple[float, str, Candidate]] = []
+    cloned = set()
+    for repo in local_repos():
+        origin = origin_of(repo)
+        if origin:
+            cloned.add(origin)
+        shown = display(repo)
+        local.append((-scores.get(str(repo), 0.0), shown.lower(), ("L", "", str(repo), "● " + shown)))
+    out = [c for _, _, c in sorted(local)]
+    for host, root in CLONE_ROOTS.items():
+        cache = cache_file(host)
+        if not cache.exists():
+            continue
+        for project in cache.read_text().splitlines():
+            target = root / project
+            if f"{host}/{project}".lower() in cloned or target.exists():
+                continue
+            out.append(("R", f"{host}/{project}", str(target), "☁ " + display(target)))
+    return out
+
+
+def clone(remote: str, target: Path) -> bool:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.parent / f".{target.name}.cloning-{os.getpid()}"
+    log(f"Cloning {remote} into {display(target)}…")
+    try:
+        # stdout=stderr: git's output must not reach the caller's `cd "$(…)"`.
+        done = subprocess.run(["git", "clone", f"https://{remote}.git", str(tmp)], stdout=sys.stderr).returncode == 0
+        if done:
+            tmp.rename(target)
+        return done
+    except KeyboardInterrupt:
+        return False
+    finally:
+        if tmp.exists():
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def pick(strict: bool) -> int:
+    def cancel(code: int) -> int:
+        if not strict:
+            print(os.getcwd())  # `cd` with no argument would go to ~
+            return 0
+        return code
+
+    stale = [h for h in available_hosts() if is_stale(h)]
+    if stale:
+        refresh_in_background(stale)
+    lines = "".join("\t".join(c) + "\n" for c in candidates())
+    reload_cmd = f"{shlex.quote(sys.executable)} {shlex.quote(os.path.abspath(__file__))} --list --refresh-now"
+    fzf = subprocess.run(
+        [FZF, "--delimiter", "\t", "--with-nth", "4", "--scheme", "path", "--tiebreak", "index",
+         "--prompt", "repo> ", "--header", "● local  ☁ clone on Enter  ctrl-r: refresh GitLab/GitHub",
+         "--bind", f"ctrl-r:reload({reload_cmd})"],
+        input=lines, stdout=subprocess.PIPE, text=True,
+    )
+    choice = fzf.stdout.rstrip("\n")
+    if fzf.returncode != 0 or not choice:
+        return cancel(1)
+    kind, remote, target, _ = choice.split("\t", 3)
+    path = Path(target)
+    if kind == "R" and not path.exists() and not clone(remote, path):
+        log(f"code-navigator: clone of {remote} failed")
+        return cancel(2) if strict else cancel(0)
+    remember(path)
+    print(path)
+    return 0
+
+
+def main(argv: List[str]) -> int:
+    if argv[:1] == ["--refresh"]:
+        hosts = argv[1:] or available_hosts()
+        return 0 if refresh(hosts) else 1
+    if argv[:1] == ["--list"]:
+        if "--refresh-now" in argv:
+            refresh(available_hosts())
+        sys.stdout.write("".join("\t".join(c) + "\n" for c in candidates()))
+        return 0
+    if argv and not argv[0].startswith("-"):
+        print(argv[0])
+        return 0
+    return pick(strict="--strict" in argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
