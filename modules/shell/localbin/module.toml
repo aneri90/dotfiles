@@ -1,5 +1,10 @@
 description = "Personal scripts in ~/.local/bin"
 
+[packages]
+# tmux-sessionizer: fzf + tmux; glflow: glab + python3 (macOS has python3 from the Command Line Tools)
+pacman = ["fzf", "tmux", "glab", "python"]
+brew = ["fzf", "tmux", "glab"]
+
 [files]
 # Per file: ~/.local/bin also holds installed tools (domus, keyring, azcopy)
 track = [
