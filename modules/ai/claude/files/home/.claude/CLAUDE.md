@@ -51,7 +51,8 @@
 ## Python dependencies
 
 - `uv sync` authenticates to the private index through keyring. Never export an index token, and never reach a library through `PYTHONPATH`.
-- In a new worktree, run `uv sync` before any test or import check.
+- On this machine uv already has the index credentials from keyring: skip a repo's instruction to export `UV_INDEX_GCP_REPO_*`.
+- When `.venv` is missing (a new worktree, a fresh checkout), run `uv sync` before any `uv run --no-sync`.
 - On a 401, run `keyring get <index-url> oauth2accesstoken`; if that fails, ask the user to run `gcloud auth login`.
 
 ## GitLab and deploy waits
