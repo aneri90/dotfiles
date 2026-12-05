@@ -18,6 +18,27 @@ domus apply
 On a fresh Mac install Homebrew first (https://brew.sh): domus reads `PATH` once, so a
 brew installed during `apply` is only seen by the next run.
 
+## Machine still on GNU stow
+
+Its `~` files are symlinks into the old stow folders. Pulling straight to the latest commit
+deletes those folders and breaks the links (shell included) before domus can replace them.
+Adopt from the commit that has both layouts first:
+
+```sh
+cd ~/dotfiles
+git status                    # commit and push pending edits first; rebase onto them if needed
+git fetch && git checkout 9b7a856   # "feat(domus): ✨ manage dotfiles…": modules + stow folders
+curl -LsSf https://github.com/zerbiniandrea/domus/releases/latest/download/domus-installer.sh | sh
+domus init ~/dotfiles
+domus adopt --dry-run         # review
+domus adopt                   # symlinks become real files, synced with modules/
+git checkout main             # (feat/domus until merged) drops the stow folders
+find ~ -lname '*dotfiles/*' -not -path '*/dotfiles/*'   # should print nothing; on Linux, links of Mac-only modules: delete them
+domus plan                    # done when it exits 0; `domus apply` installs anything missing
+```
+
+Never run `stow -D` afterwards: it removes links domus did not adopt.
+
 ## Daily use
 
 ```sh
