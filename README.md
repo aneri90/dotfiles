@@ -64,6 +64,10 @@ then every GitLab and GitHub project you can access that is not cloned yet (☁)
 | gitlab.com/`<group>/…/<project>` | `~/gitlab-src/<group>/…/<project>` (what `gpull`/`gclean` scan) |
 | github.com/`<owner>/<repo>` | `~/github-src/<owner>/<repo>` |
 
+GitLab is scoped to your groups: the first two path levels of the repos you have cloned
+(e.g. `maggiolispa/ricerca-sviluppo`, `maggiolispa/devops`). `ctrl-a` toggles to every
+GitLab project and back; cloning from a new group adds it to the default view.
+
 Repos in `~/dev` and straight under `~` (like this one) are found too, and their remotes
 are not offered again. The project list is cached in `~/.cache/code-navigator/` and
 refreshed in the background once a day; `ctrl-r` in the picker refreshes it now (~15 s).

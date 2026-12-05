@@ -108,8 +108,8 @@ class CodeNavigatorTest(unittest.TestCase):
         self.assertIsNone(norm("/srv/git/repo"))
 
     def test_refresh_pages_and_lists_only_uncloned_remotes(self):
-        self.set_remote(gitlab=[["g/a"], ["g/b"]], github="me/x\nme/y\n")
-        self.repo("gitlab-src/g/a", "https://gitlab.com/g/a.git")
+        self.set_remote(gitlab=[["g/s/a"], ["g/s/b"]], github="me/x\nme/y\n")
+        self.repo("gitlab-src/g/s/a", "https://gitlab.com/g/s/a.git")
         # Cloned elsewhere under another name: dedup goes by origin, not by path.
         self.repo("dev/old-name", "git@github.com:Me/X.git")
         self.repo("dotfiles", "https://github.com/me/dotfiles")
@@ -118,11 +118,28 @@ class CodeNavigatorTest(unittest.TestCase):
         rows = self.listing()
         local = [r[3] for r in rows if r[0] == "L"]
         remote = {r[1]: r[2] for r in rows if r[0] == "R"}
-        self.assertEqual(sorted(local), ["● ~/dev/old-name", "● ~/dotfiles", "● ~/gitlab-src/g/a"])
+        self.assertEqual(sorted(local), ["● ~/dev/old-name", "● ~/dotfiles", "● ~/gitlab-src/g/s/a"])
         self.assertEqual(remote, {
-            "gitlab.com/g/b": os.path.join(self.home, "gitlab-src", "g", "b"),
+            "gitlab.com/g/s/b": os.path.join(self.home, "gitlab-src", "g", "s", "b"),
             "github.com/me/y": os.path.join(self.home, "github-src", "me", "y"),
         })
+
+    def test_default_view_lists_only_groups_with_a_clone(self):
+        self.set_remote(gitlab=[["acme/rd/new", "acme/rd/sub/deep", "acme/sales/crm", "acme/rd/x-deletion_scheduled-9"]],
+                        github="me/y\n")
+        self.repo("gitlab-src/acme/rd/svc", "https://gitlab.com/acme/rd/svc.git")
+        self.run_cn("--refresh")
+        remote = lambda *a: sorted(r[1] for r in (l.split("\t") for l in self.run_cn("--list", *a).stdout.splitlines())
+                                   if r[0] == "R")
+        self.assertEqual(remote(), ["github.com/me/y", "gitlab.com/acme/rd/new", "gitlab.com/acme/rd/sub/deep"])
+        self.assertEqual(remote("--all"),
+                         ["github.com/me/y", "gitlab.com/acme/rd/new", "gitlab.com/acme/rd/sub/deep",
+                          "gitlab.com/acme/sales/crm"])
+
+    def test_without_any_clone_every_project_is_listed(self):
+        self.run_cn("--refresh")
+        self.assertEqual(sorted(r[1] for r in self.listing() if r[0] == "R"),
+                         ["github.com/me/x", "github.com/me/y", "gitlab.com/g/a", "gitlab.com/g/b"])
 
     def test_failed_refresh_keeps_the_previous_cache(self):
         self.run_cn("--refresh")
