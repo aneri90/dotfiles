@@ -1,0 +1,7 @@
+# Settings for this machine (`domus guide` has the reference).
+
+min_version = "0.1"   # the oldest domus that can use this config; raise it when you use a newer key
+aur_helper = "yay"   # claude-code comes from the AUR on Arch
+# sudo = "doas"         # the command that runs commands as root (default: sudo)
+merge = "nvim -d {live} {repo}"
+# commit = true          # commit what fetch, merge and adopt write into this folder

@@ -1,0 +1,8 @@
+description = "tmux"
+
+[packages]
+pacman = ["tmux"]
+brew = ["tmux"]
+
+[files]
+track = ["~/.tmux.conf"]

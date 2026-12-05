@@ -1,0 +1,9 @@
+description = "Karabiner-Elements key remapping"
+platforms = ["macos"]
+
+[packages]
+cask = ["karabiner-elements"]
+
+[files]
+# Not the whole folder: Karabiner writes automatic_backups/ next to these
+track = ["~/.config/karabiner/karabiner.json", "~/.config/karabiner/assets/complex_modifications"]

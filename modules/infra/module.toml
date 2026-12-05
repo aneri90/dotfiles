@@ -1,0 +1,5 @@
+description = "IaC and Kubernetes tools, used by the triage and infra-diagram skills"
+
+[packages]
+pacman = ["terraform", "helm", "helmfile", "kubectl", "k9s"]
+brew = ["hashicorp/tap/terraform", "helm", "helmfile", "kubernetes-cli", "k9s", "kubeconform"]

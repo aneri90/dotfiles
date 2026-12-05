@@ -1,0 +1,5 @@
+description = "Google Cloud and Azure CLIs"
+
+[packages]
+pacman = ["google-cloud-cli", "azure-cli"]
+cask = ["gcloud-cli", "azure-cli"]

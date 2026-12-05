@@ -1,0 +1,5 @@
+description = "draw.io Desktop, whose CLI turns Mermaid into .drawio for the infra-diagram skill"
+platforms = ["macos"]
+
+[packages]
+cask = ["drawio"]

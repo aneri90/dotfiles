@@ -1,0 +1,5 @@
+description = "Nerd Fonts for the terminal"
+platforms = ["macos"]   # on WSL the terminal uses the Windows fonts
+
+[packages]
+cask = ["font-caskaydia-cove-nerd-font", "font-jetbrains-mono-nerd-font"]

@@ -1,0 +1,10 @@
+description = "Personal scripts in ~/.local/bin"
+
+[files]
+# Per file: ~/.local/bin also holds installed tools (domus, keyring, azcopy)
+track = [
+  "~/.local/bin/code-navigator",
+  "~/.local/bin/glflow",
+  "~/.local/bin/tmux-sessionizer",
+  "~/.local/bin/zen-open",
+]

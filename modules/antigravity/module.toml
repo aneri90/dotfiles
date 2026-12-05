@@ -1,0 +1,5 @@
+description = "Antigravity CLI coding agent"
+platforms = ["macos"]
+
+[packages]
+cask = ["antigravity-cli"]

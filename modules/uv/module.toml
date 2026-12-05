@@ -1,0 +1,11 @@
+description = "uv, authenticating to the private index through keyring"
+
+[packages]
+pacman = ["uv"]
+brew = ["uv"]
+
+[files]
+track = ["~/.config/uv/uv.toml"]
+
+[steps]
+system = { script = "keyring.sh" }

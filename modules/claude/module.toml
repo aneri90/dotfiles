@@ -1,0 +1,20 @@
+description = "Claude Code: global instructions, settings, status line and skills"
+
+[packages]
+aur = ["claude-code"]
+
+[files]
+# One entry per skill: ~/.claude/skills also holds runtime folders (synced/, .trash/)
+track = [
+  "~/.claude/CLAUDE.md",
+  "~/.claude/settings.json",
+  "~/.claude/statusline.sh",
+  "~/.claude/skills/commit",
+  "~/.claude/skills/handoff",
+  "~/.claude/skills/housekeep",
+  "~/.claude/skills/infra-diagram",
+  "~/.claude/skills/mr-review",
+  "~/.claude/skills/polish",
+  "~/.claude/skills/triage",
+  "~/.claude/skills/upgrade-deps",
+]

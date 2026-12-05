@@ -1,0 +1,5 @@
+description = "General CLI utilities the skills rely on"
+
+[packages]
+pacman = ["jq"]
+brew = ["jq", "yamllint"]

@@ -1,0 +1,9 @@
+description = "zsh with zinit plugins, shared aliases, exports and helpers"
+
+[packages]
+pacman = ["zsh", "direnv", "fzf"]
+brew = ["zsh", "zsh-autosuggestions", "direnv", "fzf"]
+
+[files]
+# .shell_secrets and .zshenv hold credentials: they stay local and untracked
+track = ["~/.zshrc", "~/.shell_aliases", "~/.shell_exports", "~/.shell_utils"]

@@ -1,0 +1,8 @@
+description = "starship prompt"
+
+[packages]
+pacman = ["starship"]
+brew = ["starship"]
+
+[files]
+track = ["~/.config/starship.toml"]

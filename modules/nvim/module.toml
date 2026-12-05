@@ -1,0 +1,8 @@
+description = "Neovim with LazyVim"
+
+[packages]
+pacman = ["neovim", "ripgrep", "fd"]
+brew = ["neovim", "tree-sitter-cli", "ripgrep", "fd"]
+
+[files]
+track = ["~/.config/nvim"]

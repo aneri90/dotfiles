@@ -1,0 +1,8 @@
+description = "AeroSpace tiling window manager"
+platforms = ["macos"]
+
+[packages]
+cask = ["nikitabobko/tap/aerospace"]
+
+[files]
+track = ["~/.aerospace.toml"]

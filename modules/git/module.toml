@@ -1,0 +1,5 @@
+description = "git and the forge CLIs (GitLab is the company forge)"
+
+[packages]
+pacman = ["git", "github-cli", "glab"]
+brew = ["git", "gh", "glab"]

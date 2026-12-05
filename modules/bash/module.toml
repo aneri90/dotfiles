@@ -1,0 +1,8 @@
+description = "bash, for scripts and non-interactive shells"
+
+[packages]
+pacman = ["bash"]
+brew = ["bash"]   # macOS ships bash 3.2
+
+[files]
+track = ["~/.bashrc", "~/.bash_profile"]
