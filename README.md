@@ -5,6 +5,7 @@ One repo for the Mac (Homebrew) and the Arch WSL box (pacman, AUR via `yay`).
 
 Each folder under `modules/` is one tool: its packages per platform, the config files it
 tracks (copies under `files/home/`, mirrored to `~`) and any setup step.
+Folders between `modules/` and a module only group: `shell/`, `dev/`, `ai/`, `macos/`.
 
 ## New machine
 

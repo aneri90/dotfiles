@@ -6,3 +6,4 @@ brew = ["neovim", "tree-sitter-cli", "ripgrep", "fd"]
 
 [files]
 track = ["~/.config/nvim"]
+generated = ["~/.config/nvim/lazy-lock.json"]   # lazy.nvim rewrites it on every plugin update
