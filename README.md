@@ -32,7 +32,7 @@ curl -LsSf https://github.com/zerbiniandrea/domus/releases/latest/download/domus
 domus init ~/dotfiles
 domus adopt --dry-run         # review
 domus adopt                   # symlinks become real files, synced with modules/
-git checkout main             # (feat/domus until merged) drops the stow folders
+git checkout main && git pull  # drops the stow folders
 find ~ -lname '*dotfiles/*' -not -path '*/dotfiles/*'   # should print nothing; on Linux, links of Mac-only modules: delete them
 domus plan                    # done when it exits 0; `domus apply` installs anything missing
 ```
