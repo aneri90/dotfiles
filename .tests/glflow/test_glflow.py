@@ -1,4 +1,4 @@
-"""Tests for localbin/.local/bin/glflow against a fake glab.
+"""Tests for modules/localbin/files/home/.local/bin/glflow against a fake glab.
 
 Run: python3 -m unittest discover -s .tests/glflow -v   (from the repo root)
 """
@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GLFLOW = os.path.join(HERE, "..", "..", "localbin", ".local", "bin", "glflow")
+GLFLOW = os.path.join(HERE, "..", "..", "modules", "localbin", "files", "home", ".local", "bin", "glflow")
 FAKE = os.path.join(HERE, "fake_glab.py")
 MR = r"projects/g%2Fr/merge_requests/7(\?|$)"
 PIPES = r"projects/g%2Fr/merge_requests/7/pipelines"

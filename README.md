@@ -1,76 +1,57 @@
 # Dotfiles
 
-Personal dotfiles managed with [GNU Stow](https://www.gnu.org/software/stow/).
+Personal dotfiles and machine setup, managed with [domus](https://github.com/zerbiniandrea/domus).
+One repo for the Mac (Homebrew) and the Arch WSL box (pacman, AUR via `yay`).
 
-## Prerequisites
+Each folder under `modules/` is one tool: its packages per platform, the config files it
+tracks (copies under `files/home/`, mirrored to `~`) and any setup step.
 
-- [GNU Stow](https://www.gnu.org/software/stow/)
-  ```bash
-  # macOS
-  brew install stow
+## New machine
 
-  # Arch Linux
-  sudo pacman -S stow
-
-  # Debian/Ubuntu
-  sudo apt install stow
-  ```
-
-## Installation
-
-```bash
-git clone <repo-url> ~/dev/dotfiles
-cd ~/dev/dotfiles
-./install.sh
+```sh
+curl -LsSf https://github.com/zerbiniandrea/domus/releases/latest/download/domus-installer.sh | sh
+domus init https://github.com/aneri90/dotfiles.git
+domus plan      # review
+domus apply
 ```
 
-Or install specific packages:
-```bash
-stow nvim zsh tmux
+On a fresh Mac install Homebrew first (https://brew.sh): domus reads `PATH` once, so a
+brew installed during `apply` is only seen by the next run.
+
+## Daily use
+
+```sh
+domus pull                # git pull + apply: bring in changes from the other machine
+domus fetch && domus push # copy live edits (e.g. a Claude skill) into the repo, then push
+domus status              # what is out of sync
+domus merge               # resolve a file changed on both sides
+domus why <file|package>  # which module owns it
 ```
 
-## Packages
+Files are real copies, not symlinks: an edit in `~` reaches the repo only after
+`domus fetch`. Editing the repo copy and running `domus apply` works too.
 
-| Package | Description | Target |
-|---------|-------------|--------|
-| `nvim` | Neovim config (LazyVim) | `~/.config/nvim` |
-| `zsh` | Zsh shell config with Zinit | `~/.zshrc`, `~/.shell_*` |
-| `tmux` | Tmux config | `~/.tmux.conf` |
-| `starship` | Starship prompt | `~/.config/starship.toml` |
-| `localbin` | Custom scripts | `~/.local/bin/` |
+## Adding a config
 
-## Usage
+```toml
+# modules/alacritty/module.toml
+description = "alacritty terminal"
 
-```bash
-stow <package>      # Install package
-stow -D <package>   # Uninstall package
-stow -R <package>   # Reinstall package
+[packages]
+pacman = ["alacritty"]
+cask = ["alacritty"]
+
+[files]
+track = ["~/.config/alacritty"]
 ```
 
-## Uninstalling
+Then `domus fetch ~/.config/alacritty` copies the live files into the module.
+`platforms = ["macos"]` limits a module to the Mac; `machines = ["<hostname>"]` to one host.
 
-Remove symlinks for specific packages:
-```bash
-stow -D nvim tmux
-```
+`~/.shell_secrets` and `~/.zshenv` hold credentials and stay local, untracked.
 
-Remove all packages:
-```bash
-stow -D */
-```
+## Tests
 
-This only removes the symlinks, not the actual config files in this repo.
-
-## Adding New Configs
-
-1. Create a new directory with the package name
-2. Mirror the target structure inside it
-3. Run `./install.sh` or `stow <package>`
-
-Example for adding alacritty:
-```
-alacritty/
-└── .config/
-    └── alacritty/
-        └── alacritty.toml
+```sh
+uvx pytest -q .tests/glflow
 ```
